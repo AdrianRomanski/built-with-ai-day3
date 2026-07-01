@@ -53,9 +53,3 @@ Theory references:
 - Tooling matches the workspace: **Nx 23.0.1**, **Angular ~21.2**, Vitest for
   unit tests, ESLint for linting, Playwright for e2e, CSS for styles, npm scope
   `@myngapp`.
-
-## Authoring new labs
-
-Use `_template.md` as the starting point for any new lab document so every lab
-follows the same structure (Estimated duration, Audience, Prerequisites, Tasks
-with example prompts, and Done Criteria).

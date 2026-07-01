@@ -21,18 +21,18 @@ Implement three presentational, OnPush standalone components and export them fro
 > (`lib-error-banner`) with a `message` input and `role='alert'`. Export all three from the
 > library `index.ts`."
 
-### 2. Implement the data-access stores with `httpResource` (`*/data-access`)
+### 2. Implement the data-access stores (`*/data-access`)
 
 In `team-members/data-access`, create `MembersStore` — an `@Injectable({ providedIn: 'root' })`
-that owns `httpResource<Member[]>(() => '/data/members.json')`. Mirror it in
-`hobbies/data-access` with `HobbiesStore` → `httpResource<Hobby[]>(() => '/data/hobbies.json')`.
+that exposes the member list as a signal: `members = signal<Member[]>(getMembersData())`.
+Mirror it in `hobbies/data-access` with `HobbiesStore` → `hobbies = signal<Hobby[]>(getHobbiesData())`.
 Export each store from its library `index.ts`.
 
 > **Example prompt:** "In `team-members/data-access`, create a root-provided `MembersStore`
-> exposing `membersResource = httpResource<Member[]>(() => '/data/members.json')`, importing
-> `Member` from `@myngapp/shared/util`. Mirror it in `hobbies/data-access` as `HobbiesStore`
-> with `httpResource<Hobby[]>(() => '/data/hobbies.json')`. Export both from their
-> `index.ts`."
+> that exposes `members = signal<Member[]>(getMembersData())`, importing `Member` and
+> `getMembersData` from `@team-presentation-app/shared/util` and the data file respectively.
+> Mirror it in `hobbies/data-access` as `HobbiesStore` with
+> `hobbies = signal<Hobby[]>(getHobbiesData())`. Export both stores from their `index.ts`."
 
 ### 3. Build the team-members presentational UI (`team-members/ui`)
 
@@ -62,19 +62,17 @@ Implement **`TeamMembersPage`** (`lib-team-members-page`), a smart standalone On
 component exported from `libs/team-members/feature/src/index.ts`:
 
 - Inject `MembersStore` and `Router`.
-- Hold `searchTerm = signal('')` and derive `filteredMembers = computed(...)` from the
-  resource value and the search term (filter by name/description).
+- Hold `searchTerm = signal('')` and derive `filteredMembers = computed(...)` from
+  `membersStore.members()` and the search term (filter by name/description).
 - Two-way bind the search form: `<lib-member-search-form [(term)]="searchTerm" />`.
-- Render the resource lifecycle with `@switch` on `membersStore.membersResource.status()` so
-  `loading`/`reloading` show the `Spinner`, `error` shows the `ErrorBanner`, and `resolved`
-  shows the `MemberList`.
+- Render the member list with `<lib-member-list [members]="filteredMembers()" />`.
 - On select, navigate with `this.router.navigate(['/team-members', member.id, 'hobbies'])`.
 
 > **Example prompt:** "In `team-members/feature`, create a smart standalone OnPush
 > `TeamMembersPage` (`lib-team-members-page`) that injects `MembersStore` and `Router`, holds
-> a `searchTerm` signal, derives `filteredMembers` with `computed()`, two-way binds
-> `lib-member-search-form`, renders `@switch (membersStore.membersResource.status())` with
-> spinner/error/list cases, and navigates to `['/team-members', member.id, 'hobbies']` on
+> a `searchTerm` signal, derives `filteredMembers` with `computed()` from
+> `membersStore.members()`, two-way binds `lib-member-search-form`, renders `lib-member-list`
+> with the filtered members, and navigates to `['/team-members', member.id, 'hobbies']` on
 > select. Export it from the library `index.ts`."
 
 ### 5. Build the hobbies UI and feature page (`hobbies/ui`, `hobbies/feature`)
@@ -99,7 +97,7 @@ exported from `libs/hobbies/feature/src/index.ts`:
   `memberById` / `hobbiesForMember`.
 - Show `ErrorBanner message="Member not found"` and a link back to `/team-members` when the
   `:memberId` resolves to no member.
-- Use `@switch` on `hobbiesStore.hobbiesResource.status()` for loading/error/resolved.
+- Render the hobbies list with `<lib-hobby-list [hobbies]="memberHobbies()" />`.
 - Wrap a non-critical "Summary" section in `@defer (on viewport)` with an `@placeholder`.
 
 > **Example prompt:** "In `hobbies/ui`, create standalone OnPush `HobbyCard` (`lib-hobby-card`,
@@ -109,8 +107,8 @@ exported from `libs/hobbies/feature/src/index.ts`:
 > `hobbies/feature` create a smart OnPush `HobbiesPage` (`lib-hobbies-page`) that reads
 > `memberId = input<string>('')`, injects `HobbiesStore` and `MembersStore`, derives `member`
 > and `memberHobbies` with `computed()` using the `shared/util` helpers, shows a 'Member not
-> found' `ErrorBanner` when missing, uses `@switch` on the hobbies resource status, and wraps
-> a Summary section in `@defer (on viewport)` with a placeholder."
+> found' `ErrorBanner` when missing, renders `lib-hobby-list` with the derived hobbies, and
+> wraps a Summary section in `@defer (on viewport)` with a placeholder."
 
 ### 6. Make the member list accessible with Angular Aria
 
@@ -144,21 +142,19 @@ tab-stop with arrow-key navigation between them.
 ### 8. Wire routing in the app shell
 
 In `src/app/app.routes.ts`, redirect `/` → `/team-members` and lazy-load both feature pages
-with `loadComponent`. In `src/app/app.config.ts`, register `provideHttpClient()` and
+with `loadComponent`. In `src/app/app.config.ts`, register
 `provideRouter(appRoutes, withComponentInputBinding())`.
 
 > **Example prompt:** "In `src/app/app.routes.ts`, redirect `''` to `team-members` and add
 > two routes lazy-loading `TeamMembersPage` (`team-members`) and `HobbiesPage`
 > (`team-members/:memberId/hobbies`) via `loadComponent`. In `src/app/app.config.ts`, add
-> `provideHttpClient()` and `provideRouter(appRoutes, withComponentInputBinding())`."
+> `provideRouter(appRoutes, withComponentInputBinding())`."
 
-### 9. Run it and verify the failure path
+### 9. Run it and verify the app
 
 Serve the app and open `/team-members`. Confirm the list renders each member's description
-and picture, select a member, and land on `/team-members/:memberId/hobbies`. Force a
-data-load failure (temporarily rename `public/data/members.json` or point `MembersStore` at a
-missing path) and confirm you see the `ErrorBanner`, not a blank page — then restore it. Run
-the tests and lint.
+and picture, select a member, and land on `/team-members/:memberId/hobbies`. Run the tests
+and lint.
 
 ```sh
 npx nx test team-members-feature --watch=false
@@ -167,27 +163,25 @@ npx nx run-many -t test --watch=false
 npx nx run-many -t lint
 ```
 
-> **Example prompt:** "Serve `myngapp`, walk me through verifying the list page, member
-> selection, and the hobbies page. Then break the members data URL to confirm the
-> `ErrorBanner` shows instead of a blank page, restore it, and run the unit tests and lint
-> across the workspace."
+> **Example prompt:** "Serve `team-presentation-app`, walk me through verifying the list page,
+> member selection, and the hobbies page. Then run the unit tests and lint across the workspace."
 
 ## Done Criteria
 
-- [ ] The team-members list page renders all members from `/data/members.json`, each showing
-      at least a description and picture.
+- [ ] The team-members list page renders all members returned by `getMembersData()`, each
+      showing at least a description and picture.
 - [ ] Selecting a member navigates to the per-member hobbies page
       (`/team-members/:memberId/hobbies`), rendering that member's hobbies from
-      `/data/hobbies.json`.
+      `getHobbiesData()`.
 - [ ] All page and presentational components are standalone and set
       `changeDetection: ChangeDetectionStrategy.OnPush` explicitly.
 - [ ] Derived state (filtered members, member's hobbies, owning member) uses signals +
       `computed()`; inputs use `input()` / `input.required()`, the member output uses
       `output()` named `selected`, and the forms use `model()` two-way binding.
-- [ ] Data is loaded with the Resource API (`httpResource`), and lists/conditionals use
-      `@if` / `@for` / `@switch` control flow.
+- [ ] Data is loaded from typed in-memory arrays via `getMembersData()` / `getHobbiesData()`
+      exposed through the data-access stores as signals.
 - [ ] At least one form uses a signals-driven reactive form.
-- [ ] A data-load failure shows an error state (the `ErrorBanner`), not blank content.
+- [ ] Lists and conditionals use `@if` / `@for` / `@switch` control flow.
 - [ ] At least one section uses `@defer` (the hobbies "Summary" panel `on viewport`).
 - [ ] The member list is an accessible **Angular Aria** listbox — arrow keys move focus and
       Enter/Space selects a member using the keyboard alone.
